@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Budsjettbyen – Aurland 2027–2030</title>
+<meta name="claude:search" content="Et interaktivt 3D-bylandskap ved en fjord der hvert tjenesteområde i Aurland kommunes budsjett er en bydel og hver enhet en skyskraper med høyde etter andel av netto ramme. Man velger år fra regnskap 2025 til økonomiplan 2030 og roterer byen. Ligner en 3D-søylegraf eller treemap i byform.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e1116);--ink:light-dark(#111418,#eef1f5);--mute:light-dark(#5b6370,#9aa3b0);--line:light-dark(#e4e6ea,#262b33);--card:light-dark(#f4f5f7,#161a21);--red:#e6261f;--blue:#0a5cff;--amber:#ffb400;--green:#00a05a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-weight:800;line-height:1.05;margin:0}
+button,select,textarea,input{font:inherit;font-size:16px;color:inherit}
+button{min-height:44px;padding:0 18px;border-radius:22px;border:2px solid var(--ink);background:transparent;cursor:pointer;font-weight:600}
+button.pri{background:var(--blue);border-color:var(--blue);color:#fff}
+:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{border-top:10px solid var(--red);padding:22px 0 14px}
+header .wrap{display:flex;flex-wrap:wrap;gap:14px 24px;align-items:end;justify-content:space-between}
+header h1{font-size:clamp(28px,4.4vw,48px);max-width:22ch}
+header p{margin:8px 0 0;color:var(--mute)}
+#demo{display:inline-block;margin-top:6px;font-size:13px;color:var(--mute)}
+header label{display:flex;flex-direction:column;font-size:13px;color:var(--mute);gap:4px}
+header select{min-height:44px;border:2px solid var(--ink);border-radius:22px;background:var(--bg);padding:0 14px;font-weight:600}
+.kpis{display:flex;flex-wrap:wrap;gap:8px 32px;margin-top:16px}
+.kpis div{border-left:6px solid var(--c,var(--blue));padding-left:10px}
+.kpis b{display:block;font-size:clamp(22px,3vw,30px);font-weight:800;line-height:1.1}
+.kpis span{font-size:13px;color:var(--mute)}
+</style>
+<header>
+ <div class="wrap">
+  <div>
+   <h1 id="headline">Aurland kommune: budsjettet som by</h1>
+   <p>Hver bydel er et tjenesteområde, hvert bygg en enhet. Høyden er enhetens andel av totalrammen.</p>
+   <span id="demo">Eksempeltall, ikke et ekte budsjett. Last inn ditt eget nedenfor.</span>
+   <div class="kpis" id="kpis"></div>
+  </div>
+  <div style="display:flex;gap:12px;align-items:end;flex-wrap:wrap">
+   <label id="yrWrap">År<select id="yr"><option value="0">Regnskap 2025</option><option value="1">Budsjett 2026</option><option value="2">Rev. budsjett 2026</option><option value="3">Økonomiplan 2027</option><option value="4">Økonomiplan 2028</option><option value="5">Økonomiplan 2029</option><option value="6">Økonomiplan 2030</option></select></label>
+  </div>
+ </div>
+</header>
+
+<style>
+main.wrap{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;padding-bottom:28px}
+@media(min-width:960px){main.wrap{grid-template-columns:minmax(0,1fr) 340px}}
+#stage{position:relative;height:min(68vh,640px);min-height:360px;border-radius:14px;overflow:hidden;background:var(--card)}
+#stage canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+#stage canvas:active{cursor:grabbing}
+#labels{position:absolute;inset:0;pointer-events:none}
+.lab{position:absolute;transform:translate(-50%,-100%);font-size:13px;font-weight:600;white-space:nowrap;background:var(--bg);color:var(--ink);padding:2px 8px;border-radius:10px;box-shadow:0 1px 4px #0003}
+.lab.sel{background:var(--amber);color:#111}
+.lab.dist{transform:translate(-50%,-50%);border-left:6px solid;border-radius:4px;font-weight:800;font-size:14px}
+#tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);padding:8px 12px;border-radius:10px;font-size:14px;display:none;max-width:260px}
+#tip b{display:block}
+#help{position:absolute;left:10px;bottom:10px;font-size:13px;color:var(--mute);background:var(--bg);padding:4px 10px;border-radius:10px}
+#reset{position:absolute;right:10px;bottom:10px;background:var(--bg);border-color:var(--line)}
+aside h2{font-size:20px;margin-bottom:8px}
+#list{list-style:none;margin:0;padding:0;max-height:min(62vh,600px);overflow:auto}
+#list li{display:grid;grid-template-columns:14px minmax(0,1fr) auto;gap:2px 10px;align-items:center;padding:8px 6px;border-radius:8px;cursor:pointer}
+#list li:hover,#list li.sel{background:var(--card)}
+#list i{width:14px;height:14px;border-radius:3px}
+#list .n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#list .p{font-weight:800;font-variant-numeric:tabular-nums}
+#list .bar{grid-column:2/4;height:5px;background:var(--line);border-radius:3px}
+#list .bar span{display:block;height:100%;border-radius:3px}
+#list .v{grid-column:2/4;font-size:13px;color:var(--mute)}
+</style>
+<main class="wrap">
+ <div id="stage">
+  <canvas id="cv" aria-label="3D-visning av budsjettposter som skyskrapere"></canvas>
+  <div id="labels"></div>
+  <div id="tip"></div>
+  <span id="help">Dra for å rotere · hjul/klyp for zoom · klikk et bygg</span>
+  <button id="reset">Nullstill</button>
+ </div>
+ <aside>
+  <h2>Poster etter størrelse</h2>
+  <ol id="list"></ol>
+ </aside>
+</main>
+
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const PAL=['#0a5cff','#e6261f','#ffb400','#00a05a','#7a4cff','#00a3c4','#ff6a3d','#2f3b52','#c2185b','#6b8e23'];
+const YEARS=['Regnskap 2025','Budsjett 2026','Rev. budsjett 2026','2027','2028','2029','2030'];
+const GC={'Helse og omsorg':'#e6261f','Oppvekst':'#ffb400','Samfunnsutvikling':'#00a05a','Politikk og administrasjon':'#0a5cff'};
+const AUR=[
+["Støtte og digitalisering","Politikk og administrasjon",[23814,25901,27248,28406,27796,28026,27796]],
+["Felles kostnad Oppvekst","Oppvekst",[8935,9648,10912,12114,11964,11464,11264]],
+["ABU","Oppvekst",[31055,28942,29779,26059,25859,25859,25859]],
+["Flåm skule","Oppvekst",[3844,3858,3961,3962,3962,3962,3962]],
+["Aurland barnehage","Oppvekst",[11603,11653,12444,11977,11952,11902,11902]],
+["Flåm barnehage","Oppvekst",[5804,6064,6695,6183,6183,6183,6183]],
+["Barnevern","Oppvekst",[2375,3448,3593,3609,3609,3609,3609]],
+["Kultur","Oppvekst",[0,0,0,3945,3945,3945,3945]],
+["Felles kostnad Helse og omsorg","Helse og omsorg",[23115,22736,23260,23479,22409,22409,22409]],
+["NAV","Helse og omsorg",[2145,2272,2315,2348,2348,2348,2348]],
+["Heimeteneste","Helse og omsorg",[17276,18963,19702,20776,20776,20776,20776]],
+["Aurland helsetun","Helse og omsorg",[24561,23721,26271,25587,25587,25587,25587]],
+["Bu og miljø","Helse og omsorg",[31335,31588,32626,30662,29712,29712,29712]],
+["Felles kostnad Samfunnsutvikling","Samfunnsutvikling",[4477,4853,5000,5599,5599,5599,5599]],
+["Teknisk drift","Samfunnsutvikling",[30877,31204,32421,32882,33092,32082,32082]],
+["Forvaltning","Samfunnsutvikling",[4970,5701,6580,5922,5872,5822,5822]]];
+const aurItems=y=>AUR.map(([n,g,v])=>[n,v[y]*1000,g]);
+const nf=new Intl.NumberFormat('nb-NO',{maximumFractionDigits:1});
+const kr=v=>{const a=Math.abs(v);return a>=1e6?nf.format(v/1e6)+' mill. kr':a>=1e3?nf.format(Math.round(v/1e3))+' 1000 kr':nf.format(v)+' kr'};
+const pct=v=>nf.format(v*100)+' %';
+
+let state={year:3};
+let sel=-1,shown=[];
+
+/* ---------- 3D ---------- */
+const cv=$('cv'),stage=$('stage');
+let renderer,scene,camera,group,env,ground,ray,hemi,sun,ring,baseTex,litTex,ok=!!window.THREE,winMats=[],dark=false,dists=[],seed=11;
+const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+const cam={th:.8,ph:1.0,r:120,ty:10,tx:0,tz:0};let cam0={...cam},auto=true;
+const reduce=matchMedia('(prefers-reduced-motion:reduce)').matches;
+
+if(ok){
+ renderer=new THREE.WebGLRenderer({canvas:cv,antialias:true});
+ renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+ renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+ scene=new THREE.Scene();
+ camera=new THREE.PerspectiveCamera(40,1,.5,5000);
+ hemi=new THREE.HemisphereLight(0xffffff,0x667788,.75);scene.add(hemi);
+ sun=new THREE.DirectionalLight(0xffffff,.85);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-.0005;
+ scene.add(sun,sun.target);
+ ground=new THREE.Mesh(new THREE.PlaneGeometry(6000,6000),new THREE.MeshStandardMaterial({color:0xd6dccb,roughness:1}));
+ ground.rotation.x=-Math.PI/2;ground.position.y=-.05;ground.receiveShadow=true;scene.add(ground);
+ ring=new THREE.Mesh(new THREE.RingGeometry(3.7,4.6,48),new THREE.MeshBasicMaterial({color:0xffb400,side:THREE.DoubleSide}));
+ ring.rotation.x=-Math.PI/2;ring.visible=false;scene.add(ring);
+ ray=new THREE.Raycaster();
+ const mk=lit=>{const c=document.createElement('canvas');c.width=64;c.height=256;const g=c.getContext('2d');
+  g.fillStyle=lit?'#000':'#fff';g.fillRect(0,0,64,256);
+  for(let x=0;x<4;x++)for(let y=0;y<16;y++){
+   if(lit){if(Math.random()<.42){g.fillStyle=Math.random()<.8?'#ffd890':'#cfe6ff';g.fillRect(x*16+3,y*16+4,10,9)}}
+   else{g.fillStyle='#a9b3c1';g.fillRect(x*16+3,y*16+4,10,9)}}
+  const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;return t};
+ baseTex=mk(0);litTex=mk(1);
+ new ResizeObserver(size).observe(stage);
+}else{stage.querySelector('#help').textContent='3D-visningen kunne ikke lastes. Listen til høyre viser tallene.'}
+
+function size(){const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}
+function theme(){
+ if(!ok)return;
+ const bg=new THREE.Color(getComputedStyle(document.body).backgroundColor);
+ dark=bg.getHSL({}).l<.5;
+ const sky=dark?new THREE.Color(0x0b0f17):new THREE.Color(0xdfe9f2);
+ scene.background=sky;scene.fog=new THREE.Fog(sky,cam.r*1.5,cam.r*4.5);
+ ground.material.color.set(dark?0x121820:0xcfd8c2);
+ hemi.intensity=dark?.42:.75;sun.intensity=dark?.22:.85;sun.color.set(dark?0x9fb4ff:0xfff6e8);
+ winMats.forEach(m=>m.emissiveIntensity=dark?1.15:0);
+ env&&env.traverse(o=>{if(o.userData.day!==undefined)o.material.color.setHex(dark?o.userData.night:o.userData.day)});
+}
+new MutationObserver(theme).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+matchMedia('(prefers-color-scheme:dark)').addEventListener('change',theme);
+function render(){
+ const items=aurItems(state.year);
+ $('yr').value=state.year;
+ shown=items.filter(([,v])=>v>0).map(([n,v,g])=>({n,v,g,a:Math.abs(v)})).sort((x,y)=>y.a-x.a);
+ const total=shown.reduce((s,d)=>s+d.a,0),max=shown[0]?.a||1;
+ shown.forEach((d,i)=>{d.s=d.a/total;d.c=d.v<0?'#8a93a3':d.g&&GC[d.g]?GC[d.g]:PAL[i%PAL.length]});
+ sel=-1;
+ $('demo').textContent=`Netto driftsramme per eining, ${YEARS[state.year]}. Kjelde: Aurland kommune, Økonomi og handlingsplan 2027–2030. Fire tenesteområde, utan finans og fellesområde.`;
+ const top=shown[0];
+ const groups=[...shown.reduce((m,d)=>d.g?m.set(d.g,(m.get(d.g)||0)+d.a):m,new Map())].sort((a,b)=>b[1]-a[1]);
+ $('headline').textContent=`Aurland kommune: budsjettet som by, ${YEARS[state.year]}`;
+ const top3=shown.slice(0,3).reduce((s,d)=>s+d.s,0);
+ $('kpis').innerHTML='';
+ const kp=groups.length?[[kr(total),'Sum netto ramme','var(--ink)'],...groups.map(([g,v])=>[pct(v/total),g,GC[g]||'var(--blue)'])]:[[kr(total),'Sum viste poster','var(--blue)'],[shown.length,'Poster','var(--amber)'],[pct(top3),'De tre største til sammen','var(--red)']];
+ kp.forEach(([b,s,c])=>{const d=document.createElement('div');d.style.setProperty('--c',c);const B=document.createElement('b');B.textContent=b;const S=document.createElement('span');S.textContent=s;d.append(B,S);$('kpis').appendChild(d)});
+ const L=$('list');L.innerHTML='';
+ shown.forEach((d,i)=>{const li=document.createElement('li');li.dataset.i=i;
+  li.innerHTML=`<i style="background:${d.c}"></i><span class="n"></span><span class="p">${pct(d.s)}</span><div class="bar"><span style="width:${(d.a/max*100).toFixed(2)}%;background:${d.c}"></span></div><span class="v"></span>`;
+  li.querySelector('.n').textContent=d.n;li.querySelector('.v').textContent=kr(d.v)+(d.v<0?' (inntekt)':'')+(d.g?' · '+d.g:'');
+  L.appendChild(li)});
+ if(ok)city(max);
+ window.claude?.hot?.snapshot?.(()=>state);
+}
+
+function dispose(g){if(!g)return;scene.remove(g);g.traverse(o=>{o.geometry&&o.geometry.dispose();o.material&&[].concat(o.material).forEach(m=>{[m.map,m.emissiveMap].forEach(t=>t&&t!==baseTex&&t!==litTex&&t.dispose());m.dispose()})})}
+function add(geo,day,night,op={}){const m=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:day,roughness:op.r??.95,metalness:op.m??0,flatShading:!!op.flat}));m.userData={day,night};env.add(m);return m}
+function inst(geo,day,night,n){const m=new THREE.InstancedMesh(geo,new THREE.MeshStandardMaterial({color:day,roughness:.9,flatShading:true}),Math.max(1,n));m.count=n;m.userData={day,night};env.add(m);return m}
+
+function city(max){
+ dispose(group);dispose(env);winMats=[];seed=11;ring.visible=false;
+ group=new THREE.Group();env=new THREE.Group();scene.add(group,env);
+ const S=7,W=4.6,H=48,RD=9,o=new THREE.Object3D();
+ const gt=new Map();shown.forEach((d,i)=>{d.idx=i;const k=d.g||'';gt.set(k,(gt.get(k)||0)+d.a)});
+ const gs=[...gt.keys()].sort((a,b)=>gt.get(b)-gt.get(a));
+ const mem=gs.map(g=>shown.filter(d=>(d.g||'')===g));
+ const cols=Math.max(2,...mem.map(m=>Math.ceil(Math.sqrt(m.length))));
+ const B=cols*S,P=B+RD,gc=Math.ceil(Math.sqrt(gs.length)),gr=Math.ceil(gs.length/gc);
+ const CW=gc*P-RD,CD=gr*P-RD,R=Math.max(CW,CD)/2+RD;
+
+ /* gater */
+ const asp=add(new THREE.BoxGeometry(CW+RD*2,.1,CD+RD*2),0x4a5059,0x0d1117);asp.position.y=.05;asp.receiveShadow=true;
+ const dash=[];
+ for(let i=0;i<=gc;i++){const x=-CW/2-RD/2+i*P;for(let z=-CD/2-RD;z<=CD/2+RD;z+=3.2)dash.push([x,z,0])}
+ for(let j=0;j<=gr;j++){const z=-CD/2-RD/2+j*P;for(let x=-CW/2-RD;x<=CW/2+RD;x+=3.2)dash.push([x,z,1])}
+ const dm=inst(new THREE.BoxGeometry(.25,.04,1.5),0xf2f2f2,0x6f6a4c,dash.length);
+ dash.forEach(([x,z,r],k)=>{o.position.set(x,.12,z);o.rotation.set(0,r?Math.PI/2:0,0);o.scale.set(1,1,1);o.updateMatrix();dm.setMatrixAt(k,o.matrix)});
+ dm.instanceMatrix.needsUpdate=true;
+
+ /* bydeler og bygg */
+ const trees=[];dists=[];
+ mem.forEach((m,k)=>{
+  const cx=(k%gc-(gc-1)/2)*P,cz=(Math.floor(k/gc)-(gr-1)/2)*P;
+  const pc=new THREE.Color(GC[gs[k]]||'#8a93a3');
+  const day=new THREE.Color(0xf0f0ee).lerp(pc,.2).getHex(),night=new THREE.Color(0x1b2028).lerp(pc,.22).getHex();
+  const pl=add(new THREE.BoxGeometry(B-1,.35,B-1),day,night);pl.position.set(cx,.18,cz);pl.receiveShadow=true;
+  const cells=[];for(let i=0;i<cols;i++)for(let j=0;j<cols;j++){const x=cx+(i-(cols-1)/2)*S,z=cz+(j-(cols-1)/2)*S;cells.push({x,z,d:x*x+z*z})}
+  cells.sort((a,b)=>a.d-b.d);
+  m.forEach((d,q)=>{tower(d,cells[q].x,cells[q].z,max,W,H);cells[q].u=1});
+  cells.filter(c=>!c.u).forEach(c=>{for(let t=0;t<4;t++)trees.push([c.x+(rnd()-.5)*4.5,c.z+(rnd()-.5)*4.5,.7+rnd()*.6,.35])});
+  if(gs[k])dists.push({n:gs[k],p:[cx,.4,cz+B/2-.5],c:GC[gs[k]]||'#8a93a3'});
+ });
+
+ /* fjorden mot øst */
+ const FH=Math.max(CD/2+RD+6,40),fx0=CW/2+RD+8;
+ const wat=add(new THREE.PlaneGeometry(5000,FH*2),0x3b7fae,0x0a1a2c,{r:.25,m:.3});
+ wat.rotation.x=-Math.PI/2;wat.position.set(fx0+2500,.02,0);
+ const kai=add(new THREE.BoxGeometry(fx0-CW/2-RD+.5,.3,CD+RD*2),0x9aa0a6,0x22272e);kai.position.set((fx0+CW/2+RD)/2,.15,0);kai.receiveShadow=true;
+
+ /* skog */
+ for(let a=-CW/2-RD-3;a<=CW/2+RD+3;a+=3.4){trees.push([a,-CD/2-RD-3+(rnd()-.5),.8+rnd()*.5,0]);trees.push([a,CD/2+RD+3+(rnd()-.5),.8+rnd()*.5,0])}
+ for(let b=-CD/2-RD;b<=CD/2+RD;b+=3.4)trees.push([-CW/2-RD-3+(rnd()-.5),b,.8+rnd()*.5,0]);
+ for(let t=0;t<260;t++){const a=rnd()*Math.PI*2,r=R+6+rnd()*R*1.2,x=Math.cos(a)*r,z=Math.sin(a)*r;if(x>fx0-6&&Math.abs(z)<FH+4)continue;trees.push([x,z,.8+rnd()*.9,0])}
+ const tf=inst(new THREE.ConeGeometry(1.1,3.2,7),0x2f6b3a,0x10261a,trees.length),tt=inst(new THREE.CylinderGeometry(.18,.22,.9,5),0x6b4a32,0x241a12,trees.length);
+ tf.castShadow=true;
+ trees.forEach(([x,z,s,b],k)=>{o.rotation.set(0,rnd()*3,0);o.scale.set(s,s,s);
+  o.position.set(x,b+.45*s,z);o.updateMatrix();tt.setMatrixAt(k,o.matrix);
+  o.position.set(x,b+.9*s+1.6*s,z);o.updateMatrix();tf.setMatrixAt(k,o.matrix)});
+ tf.instanceMatrix.needsUpdate=tt.instanceMatrix.needsUpdate=true;
+
+ /* fjell */
+ const ms=[];
+ for(let t=0;t<30;t++){const a=rnd()*Math.PI*2,r=R*(4.3+rnd()*2.4);let x=Math.cos(a)*r,z=Math.sin(a)*r;const h=55+rnd()*75,b=h*(.55+rnd()*.3);
+  if(x>fx0-b*.3&&Math.abs(z)<FH+b*.75)z=(z<0?-1:1)*(FH+b*.75);ms.push([x,z,h,b])}
+ for(let t=0;t<12;t++)for(const s of[1,-1]){const h=70+rnd()*90,b=h*.6;ms.push([fx0+R*2.6+t*75+rnd()*30,s*(FH+b*.72),h,b])}
+ ms.forEach(([x,z,h,b])=>{const rot=rnd()*Math.PI,sh=h*.3;
+  const m1=add(new THREE.ConeGeometry(b,h,7),0x7c8a76,0x1c232b,{flat:1});m1.position.set(x,h/2-.5,z);m1.rotation.y=rot;
+  const m2=add(new THREE.ConeGeometry(b*.3*1.04,sh,7),0xf4f6f8,0x5a6472,{flat:1});m2.position.set(x,h-.5-sh/2+.25,z);m2.rotation.y=rot});
+
+ sun.position.set(R*1.1,R*2+90,R*.7);sun.target.position.set(0,0,0);
+ Object.assign(sun.shadow.camera,{left:-R-10,right:R+10,top:R+10,bottom:-R-10,near:1,far:R*6+300});sun.shadow.camera.updateProjectionMatrix();
+ Object.assign(cam,{r:Math.max(R*2.7,H*2.6),ty:H*.28,tx:0,tz:0,th:2.6,ph:.98});cam0={...cam};auto=true;
+ theme();labels();
+}
+
+function tower(d,x,z,max,W,H){
+ const h=Math.max(.6,d.a/max*H),col=new THREE.Color(d.c),t=new THREE.Group();t.position.set(x,.35,z);
+ const roof=new THREE.MeshStandardMaterial({color:col.clone().multiplyScalar(.6),roughness:.8});
+ const tiers=h>W*3?[[.55,1],[.3,.78],[.15,.56]]:h>W*1.3?[[.72,1],[.28,.76]]:[[1,1]];
+ const off=rnd();let y=0;
+ tiers.forEach(([fh,fw])=>{const th=h*fh,tw=W*fw;
+  const tx=src=>{const q=src.clone();q.needsUpdate=true;q.repeat.set(tw/4.6,th/18.4);q.offset.set(0,off+y/18.4);return q};
+  const mt=new THREE.MeshStandardMaterial({color:col,map:tx(baseTex),emissive:0xffffff,emissiveMap:tx(litTex),emissiveIntensity:dark?1.15:0,roughness:.5,metalness:.15});
+  winMats.push(mt);
+  const ms=new THREE.Mesh(new THREE.BoxGeometry(tw,th,tw),[mt,mt,roof,roof,mt,mt]);
+  ms.position.y=y+th/2;ms.castShadow=ms.receiveShadow=true;ms.userData.i=d.idx;t.add(ms);y+=th});
+ if(d.idx<3&&h>14){const ah=h*.14;
+  const an=new THREE.Mesh(new THREE.CylinderGeometry(.08,.14,ah,6),new THREE.MeshStandardMaterial({color:0x9aa3ad}));an.position.y=y+ah/2;an.userData.i=d.idx;t.add(an);
+  const bl=new THREE.Mesh(new THREE.SphereGeometry(.28,10,8),new THREE.MeshBasicMaterial({color:0xff3b30}));bl.position.y=y+ah;t.add(bl);y+=ah}
+ d.x=x;d.z=z;d.top=y+.35;d.mesh=t;group.add(t);
+}
+
+const lab=$('labels');let labs=[];
+function labels(){lab.innerHTML='';labs=[];
+ dists.forEach(D=>{const e=document.createElement('div');e.className='lab dist';e.style.borderLeftColor=D.c;e.textContent=D.n;lab.appendChild(e);labs.push({e,p:D.p})});
+ shown.forEach((d,i)=>{if((i>=5&&i!==sel)||d.x===undefined)return;const e=document.createElement('div');e.className='lab'+(i===sel?' sel':'');e.textContent=`${d.n} · ${pct(d.s)}`;lab.appendChild(e);labs.push({e,p:[d.x,d.top+1,d.z]})});
+}
+const v3=ok?new THREE.Vector3():null;
+function place(){
+ const w=stage.clientWidth,h=stage.clientHeight;
+ labs.forEach(({e,p})=>{v3.set(p[0],p[1],p[2]).project(camera);
+  if(v3.z>1){e.style.display='none';return}e.style.display='';e.style.left=((v3.x+1)/2*w)+'px';e.style.top=((1-v3.y)/2*h)+'px'});
+}
+function loop(){
+ if(auto&&!reduce)cam.th+=.0012;
+ const sp=Math.sin(cam.ph);
+ camera.position.set(cam.tx+cam.r*sp*Math.cos(cam.th),cam.ty+cam.r*Math.cos(cam.ph),cam.tz+cam.r*sp*Math.sin(cam.th));
+ camera.lookAt(cam.tx,cam.ty,cam.tz);
+ renderer.render(scene,camera);place();requestAnimationFrame(loop);
+}
+
+function select(i){
+ document.querySelectorAll('#list li.sel').forEach(l=>l.classList.remove('sel'));
+ sel=i===sel?-1:i;
+ if(ok)ring.visible=false;
+ if(sel>=0){
+  const d=shown[sel];document.querySelector(`#list li[data-i="${sel}"]`)?.classList.add('sel');
+  if(ok&&d.mesh){ring.position.set(d.x,.42,d.z);ring.visible=true;cam.tx=d.x;cam.tz=d.z;cam.ty=d.top*.45;auto=false}
+ }
+ if(ok)labels();
+}
+/* ---------- input ---------- */
+if(ok){
+ const P=new Map();let drag=false,moved=0,pinch=0;
+ cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);P.set(e.pointerId,[e.clientX,e.clientY]);moved=0;auto=false;$('tip').style.display='none'});
+ cv.addEventListener('pointermove',e=>{
+  if(P.has(e.pointerId)){
+   const [px,py]=P.get(e.pointerId),dx=e.clientX-px,dy=e.clientY-py;P.set(e.pointerId,[e.clientX,e.clientY]);moved+=Math.abs(dx)+Math.abs(dy);
+   if(P.size===1){cam.th+=dx*.006;cam.ph=Math.min(1.5,Math.max(.15,cam.ph-dy*.006))}
+   else if(P.size===2){const [a,b]=[...P.values()],dd=Math.hypot(a[0]-b[0],a[1]-b[1]);if(pinch)cam.r=Math.min(1500,Math.max(10,cam.r*pinch/dd));pinch=dd}
+   return;
+  }
+  const hit=pick(e),t=$('tip');
+  if(hit<0){t.style.display='none';return}
+  const d=shown[hit],r=stage.getBoundingClientRect();
+  t.innerHTML='<b></b><span></span>';t.querySelector('b').textContent=d.n;t.querySelector('span').textContent=`${kr(d.v)} · ${pct(d.s)} av totalen`;
+  t.style.display='block';t.style.left=Math.min(e.clientX-r.left+14,r.width-270)+'px';t.style.top=(e.clientY-r.top+14)+'px';
+ });
+ const up=e=>{P.delete(e.pointerId);if(P.size<2)pinch=0;if(moved<6&&e.type==='pointerup'){const h=pick(e);if(h>=0)select(h)}};
+ cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+ cv.addEventListener('pointerleave',()=>$('tip').style.display='none');
+ cv.addEventListener('wheel',e=>{e.preventDefault();auto=false;cam.r=Math.min(1500,Math.max(10,cam.r*Math.exp(e.deltaY*.001)))},{passive:false});
+ function pick(e){const r=cv.getBoundingClientRect();ray.setFromCamera({x:(e.clientX-r.left)/r.width*2-1,y:-(e.clientY-r.top)/r.height*2+1},camera);const h=ray.intersectObjects(group?group.children:[],true).filter(x=>x.object.userData.i!==undefined);return h.length?h[0].object.userData.i:-1}
+ $('reset').onclick=()=>{Object.assign(cam,cam0);auto=true;if(sel>=0)select(sel)};
+}else $('reset').hidden=true;
+
+$('list').addEventListener('click',e=>{const li=e.target.closest('li');if(li)select(+li.dataset.i)});
+$('yr').onchange=e=>{state.year=+e.target.value;render()};
+
+function start(d){if(d&&Number.isInteger(d.year))state=d;render();if(ok){size();loop()}}
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>
